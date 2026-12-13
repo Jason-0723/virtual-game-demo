@@ -1,0 +1,128 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+// 節奏遊戲（工程師術語）：術語跟著節拍從上面掉下來，掉到線上時按對應的鍵；打中會跳出它的白話翻譯
+public class RhythmGame : MonitorGame
+{
+    public override string Title => "術語節奏大師";
+    public override string HowTo => "工程師講話像在饒舌？那就跟著節拍來！\n術語會從四條軌道掉下來，掉到黃線的那一刻按下對應的鍵。\n打中了會跳出它的白話翻譯。";
+    public override string Controls => "D　F　J　K　對應四條軌道\n（也可以用滑鼠點軌道下面的按鈕）";
+
+    static readonly (string word, string plain)[] Words =
+    {
+        ("API", "讓兩個程式互相講話的窗口"), ("Bug", "程式的錯誤"), ("Deploy", "把新版本放上線"), ("Server", "24 小時開著的電腦"),
+        ("Debug", "找出錯誤並修好"), ("Cache", "先存一份，下次比較快"), ("Commit", "存一個進度點"), ("Merge", "把兩個人的改動合在一起"),
+        ("Backup", "多存一份，壞了還有"), ("Login", "登入"), ("Database", "存資料的大表格"), ("Frontend", "你看得到的畫面"),
+        ("Backend", "你看不到、在後面算的部分"), ("Crash", "程式當掉"), ("Refactor", "改寫得比較整齊，功能不變"), ("Timeout", "等太久就放棄"),
+    };
+    static readonly string[] Keys = { "D", "F", "J", "K" };
+    static readonly float[] LaneX = { -300, -150, 0, 150 };
+    const float LineY = -130, Speed = 230, Window = 42, Beat = 0.6f;
+
+    class Note { public RectTransform rt; public int lane; public int word; }
+    readonly List<Note> notes = new List<Note>();
+    readonly List<(RectTransform rt, float until)> pops = new List<(RectTransform, float)>();
+    AudioSource beep;
+    AudioClip tick, tickHigh;
+    Text combo;
+    int total, spawned, hit, missed, streak, beat;
+    float nextBeat;
+
+    protected override void Setup()
+    {
+        notes.Clear(); pops.Clear();
+        total = 24 + difficulty * 4;
+        spawned = hit = missed = streak = beat = 0;
+        if (!beep) { beep = gameObject.AddComponent<AudioSource>(); beep.volume = 0.5f; tick = ProceduralAudio.Tick(false); tickHigh = ProceduralAudio.Tick(true); }
+        Box(new Color(0.13f, 0.1f, 0.2f), Vector2.zero, new Vector2(900, 400)).GetComponent<Image>().raycastTarget = false;
+        for (int i = 0; i < 4; i++)
+        {
+            Box(new Color(1, 1, 1, 0.06f), new Vector2(LaneX[i], 20), new Vector2(130, 360)).GetComponent<Image>().raycastTarget = false;
+            int lane = i;
+            Btn(Keys[i], new Color(1, 1, 1, 0.2f), Color.white, new Vector2(LaneX[i], -175), new Vector2(120, 44), () => Press(lane));
+        }
+        Box(Gold, new Vector2(-75, LineY), new Vector2(600, 6)).GetComponent<Image>().raycastTarget = false;
+        combo = Label("", 30, Gold, new Vector2(330, 60), new Vector2(220, 60));
+        nextBeat = Time.time + 1f;
+    }
+
+    protected override string Goal() => $"打中 {hit} / {total}";
+
+    protected override void Tick()
+    {
+        Keyboard k = Keyboard.current;
+        if (k != null)
+        {
+            if (k.dKey.wasPressedThisFrame) Press(0);
+            if (k.fKey.wasPressedThisFrame) Press(1);
+            if (k.jKey.wasPressedThisFrame) Press(2);
+            if (k.kKey.wasPressedThisFrame) Press(3);
+        }
+        if (!Running) return;
+        // 節拍器：每一拍響一聲，四拍一個重音；拍子上丟一個術語（難度高時偶爾兩個）
+        if (Time.time >= nextBeat)
+        {
+            nextBeat += Beat;
+            beep.PlayOneShot(beat++ % 4 == 0 ? tickHigh : tick);
+            if (spawned < total) Spawn();
+            if (spawned < total && difficulty >= 2 && Random.value < 0.15f * difficulty) Spawn();
+        }
+        for (int i = notes.Count - 1; i >= 0; i--)
+        {
+            Note n = notes[i];
+            n.rt.anchoredPosition += Vector2.down * Speed * Time.deltaTime;
+            if (n.rt.anchoredPosition.y < LineY - Window)
+            {
+                notes.RemoveAt(i); Destroy(n.rt.gameObject);
+                missed++; streak = 0;
+            }
+        }
+        for (int i = pops.Count - 1; i >= 0; i--)
+        {
+            pops[i].rt.anchoredPosition += Vector2.up * 40 * Time.deltaTime;
+            if (Time.time > pops[i].until) { Destroy(pops[i].rt.gameObject); pops.RemoveAt(i); }
+        }
+        combo.text = streak >= 3 ? $"{streak} 連擊！" : "";
+        if (spawned >= total && notes.Count == 0) End();
+    }
+
+    void Spawn()
+    {
+        int lane = Random.Range(0, 4);
+        if (notes.Exists(n => n.lane == lane && n.rt.anchoredPosition.y > 150)) lane = (lane + 2) % 4;
+        int w = Random.Range(0, Words.Length);
+        RectTransform rt = Box(Orange, new Vector2(LaneX[lane], 175), new Vector2(120, 44));
+        rt.GetComponent<Image>().raycastTarget = false;
+        Label(Words[w].word, 20, Color.white, Vector2.zero, new Vector2(116, 40), rt).raycastTarget = false;
+        notes.Add(new Note { rt = rt, lane = lane, word = w });
+        spawned++;
+    }
+
+    void Press(int lane)
+    {
+        if (!Running) return;
+        Note n = notes.Find(x => x.lane == lane && Mathf.Abs(x.rt.anchoredPosition.y - LineY) <= Window);
+        if (n == null) { streak = 0; Oops(); return; }
+        notes.Remove(n); Destroy(n.rt.gameObject);
+        hit++; streak++;
+        Text t = Label($"{Words[n.word].word} = {Words[n.word].plain}", 18, Color.white, new Vector2(330, -20 - pops.Count * 30), new Vector2(300, 30), null, TextAnchor.MiddleLeft);
+        t.raycastTarget = false;
+        pops.Add((t.rectTransform, Time.time + 1.6f));
+    }
+
+    void End()
+    {
+        float r = (float)hit / total;
+        Finish(r >= 0.9f ? 3 : r >= 0.7f ? 2 : r >= 0.45f ? 1 : 0, $"打中 {hit} / {total} 個術語");
+    }
+
+    protected override void TimeUp() => End();
+
+    public override void AutoPlay()
+    {
+        Note n = notes.Find(x => Mathf.Abs(x.rt.anchoredPosition.y - LineY) <= Window * 0.8f);
+        if (n != null) Press(n.lane);
+    }
+}
