@@ -53,6 +53,8 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
     public int TotalStars { get { int s = 0; foreach (int v in stars.Values) s += v; return s; } }
     public List<string> LastChoices { get; } = new List<string>();   // 給測試：上一次選項畫面的順序
     public string Ending { get; private set; }
+    public string Reading { get; private set; } = "";   // 給模擬真人試玩：現在畫面上要讀的字（算閱讀時間）
+    string readExtra;   // 公文內容：跟著下一句一起讀
     public Transform Focus => dofTarget;   // 給測試：現在特寫的是誰的頭
     public float SubtitleTop => bar.activeSelf ? (BarY + BarH) / 900f : 0;   // 給測試：字幕列頂端在畫面多高（0～1）
     public int MaxStars { get { int n = 0; foreach (Day d in data.days) if (!(d.interview && flags.Contains(SkipInterview))) n += d.levels.Length * 3; return n; } }
@@ -316,6 +318,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
             row = r + 1;
         }
         Ui.Button(map.transform, $"開始 {next.id}　{next.name}", Gold, Ink, new Vector2(0, -330), new Vector2(520, 80), DayManager.UiFont, () => WaitingContinue = false);
+        Reading = "";
         WaitingContinue = true;
         while (WaitingContinue) yield return null;
         Destroy(map);
@@ -554,9 +557,9 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         {
             if (interviewing) StandForInterview();
             TalkShot(a);
-            if (interviewing) boss.CrossFadeInFixedTime(anim, 0.25f);
+            a.CrossFadeInFixedTime(anim, 0.25f);   // 打招呼時同事也已經站起來，用主管的說話動作
             yield return Line(Name(speaker), text);
-            if (interviewing) boss.CrossFadeInFixedTime("Idle", 0.3f);
+            a.CrossFadeInFixedTime("Idle", 0.3f);
             yield break;
         }
         bool standingTalk = boss.transform.position == talkSpotBoss.position;
@@ -587,6 +590,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
     IEnumerator Line(string who, string text)
     {
         ShowBar(who, text);
+        Reading = readExtra + text; readExtra = null;
         hint.gameObject.SetActive(true);
         lineWaiting = WaitingContinue = true;
         while (WaitingContinue) yield return null;
@@ -605,6 +609,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         if (!bar.activeSelf) ShowBar("你", "你怎麼回答？");   // 字幕列留著對方剛說的那一句，邊看邊選
         picked = -1;
         ShowChoices(LastChoices);
+        Reading = string.Join("", LastChoices);
         WaitingChoice = true;
         while (picked < 0) yield return null;
         WaitingChoice = false;
@@ -647,16 +652,31 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         if (dof) dof.active = focus != null;
     }
 
-    // 兩個人面對面講話的鏡頭（參考握手照片）：站在兩人側邊、稍微偏你的後方，對方的臉看得比較清楚
+    // 兩個人面對面講話的鏡頭（參考握手照片）：從兩人正側邊拍，兩個人的臉和上半身都入鏡
     void TalkShot(Animator other)
     {
         Vector3 pa = player.transform.position, pb = other.transform.position;
         Vector3 d = Flat(pb - pa).normalized, side = Vector3.Cross(Vector3.up, d);
-        Vector3 eye = pa + Vector3.up * 1.5f;
-        if (Physics.Raycast(eye, side, 1.6f)) side = -side;   // 這邊是牆或桌子就換另一邊
-        twoShot.transform.position = eye + side * 1.3f - d * 0.5f;
-        twoShot.transform.LookAt(Vector3.Lerp(pa, pb, 0.6f) + Vector3.up * 1.3f);
-        twoShot.Lens.FieldOfView = 45;
+        Vector3 center = (pa + pb) / 2;
+        // 試兩側、斜一點的幾個位置：挑看得到兩人臉和腰（不被隔板、桌子擋住）又最遠的那個
+        bool Clear(Vector3 from, Vector3 to) => !Physics.Linecast(from, to, out RaycastHit h) || h.transform.root == player.transform.root || h.transform.root == other.transform.root;
+        Vector3 best = center + side * 1.2f + Vector3.up * 1.5f; float bestScore = -1;
+        foreach (float sgn in new[] { 1f, -1f })
+            foreach (float ang in new[] { 0f, 25f, -25f, 45f, -45f })
+                foreach (float dist in new[] { 2.4f, 1.9f, 1.4f })
+                {
+                    Vector3 dir = Quaternion.Euler(0, ang, 0) * side * sgn;
+                    Vector3 cam = center + dir * dist + Vector3.up * 1.5f;
+                    if (Physics.CheckSphere(cam, 0.25f)) continue;   // 鏡頭不能塞在牆裡、櫃子裡
+                    int seen = 0;
+                    foreach (Vector3 p in new[] { pa, pb }) foreach (float y in new[] { 1.0f, 1.6f }) if (Clear(cam, p + Vector3.up * y)) seen++;
+                    float score = seen * 10 + dist - Mathf.Abs(ang) / 45f;   // 先求看得到，再求遠、再求正側面
+                    if (score > bestScore) { bestScore = score; best = cam; }
+                }
+        twoShot.transform.position = best;
+        twoShot.transform.LookAt(center + Vector3.up * 1.35f);
+        float far = Flat(best - center).magnitude;
+        twoShot.Lens.FieldOfView = Mathf.Lerp(66, 42, (far - 1.4f) / 1.0f);   // 只能近拍時鏡頭拉廣，兩人還是都入鏡
         if (activeCam != twoShot) Cut(twoShot, other.GetBoneTransform(HumanBodyBones.Head));
     }
 
@@ -819,8 +839,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         RectTransform left = Frame(screen, new Vector2(-280, -60), new Vector2(620, 520));
         Text tab = Ui.Label(left, "", 36, Phosphor, mid, new Vector2(0, 218), new Vector2(560, 50), f, TextAnchor.MiddleLeft);
         Ui.Rect("Line", left, Phosphor, mid, new Vector2(0, 186), new Vector2(614, 3));
-        Text body = Ui.Label(left, "", 38, Phosphor, mid, new Vector2(0, -10), new Vector2(560, 370), f, TextAnchor.UpperLeft);
-        body.resizeTextForBestFit = true; body.resizeTextMinSize = 16; body.resizeTextMaxSize = 38;   // 說明太長就自動縮小，不超出框
+        Text body = Ui.Label(left, "", 36, Phosphor, mid, new Vector2(0, -10), new Vector2(560, 370), f, TextAnchor.UpperLeft);
         Ui.Rect("Line", left, Phosphor, mid, new Vector2(0, -205), new Vector2(614, 3));
         Text pageNo = Ui.Label(left, "", 24, Phosphor, mid, new Vector2(-110, -232), new Vector2(340, 40), f, TextAnchor.MiddleLeft);
         void Show()
@@ -828,6 +847,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
             tab.text = page == 0 ? "簡介" : "操作";
             body.text = "＞" + (page == 0 ? g.HowTo : g.Controls).Replace("\n", "\n\n＞");   // 全形＞後面不留空白：半形空白會被當成換行點，整句被擠到下一行
             pageNo.text = $"頁次：{page + 1} / 2";
+            FitText(body, 36, 20);   // 說明太長才縮小，不超出框
         }
         Ui.Button(left, "◀", Crt, Phosphor, new Vector2(180, -232), new Vector2(70, 40), f, () => { page = 0; Show(); });
         Ui.Button(left, "▶", Crt, Phosphor, new Vector2(260, -232), new Vector2(70, 40), f, () => { page = 1; Show(); });
@@ -837,12 +857,21 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         Ui.Label(screen, lv.name, 34, Phosphor, mid, new Vector2(360, 110), new Vector2(460, 50), f, TextAnchor.MiddleLeft);
         Ui.Label(screen, $"限時 {lv.seconds:0} 秒", 30, Phosphor, mid, new Vector2(360, 55), new Vector2(460, 40), f, TextAnchor.MiddleLeft);
         Ui.Rect("Ready Frame", screen, Phosphor, mid, new Vector2(360, -120), new Vector2(460, 110));
+        Reading = g.HowTo + g.Controls;
         Ui.Button(screen, "準 備 完 成", Crt, Phosphor, new Vector2(360, -120), new Vector2(450, 100), f, () => go = true).GetComponentInChildren<Text>().fontSize = 40;
 
         WaitingContinue = true;
         while (!go && WaitingContinue) yield return null;
         WaitingContinue = false;
         Destroy(screen.parent.gameObject);
+    }
+
+    // 字從 max 開始試，排出來超過框的高度才一級一級縮小
+    // （不用 Unity 的 Best Fit：它常常直接縮到最小字，簡介和公文的字會小得看不清楚）
+    public static void FitText(Text t, int max, int min)
+    {
+        float h = t.rectTransform.rect.height;
+        for (t.fontSize = max; t.fontSize > min && t.preferredHeight > h; t.fontSize -= 2) { }
     }
 
     // 框：外面一層亮琥珀當邊線，回傳裡面的深色底（子物件放這裡）
@@ -863,6 +892,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         Text text = Ui.Label(card.transform, body, 40, Color.white, new Vector2(0.5f, 1), new Vector2(0, -125), new Vector2(980, 400), DayManager.UiFont, TextAnchor.UpperLeft);
         text.resizeTextForBestFit = true; text.resizeTextMinSize = 18; text.resizeTextMaxSize = 40;   // 結局的字比較多：太長就自動縮小，不壓到按鈕
         float x = button2 == null ? 0 : -200;
+        Reading = title + body;
         Ui.Button(card.transform, button, Gold, Ink, new Vector2(x, -260), new Vector2(360, 80), DayManager.UiFont, () => { click1?.Invoke(); go = true; });
         if (button2 != null) Ui.Button(card.transform, button2, new Color(1, 1, 1, 0.85f), Ink, new Vector2(200, -260), new Vector2(360, 80), DayManager.UiFont, () => { click2?.Invoke(); go = true; });
         WaitingContinue = true;

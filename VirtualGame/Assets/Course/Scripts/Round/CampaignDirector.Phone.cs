@@ -49,11 +49,15 @@ public partial class CampaignDirector
 
     RectTransform Bubble(string text, bool mine, string name = null)
     {
-        float h = 34 * Mathf.Ceil(text.Length / 19f) + 16;   // 一行大約 19 個字
-        if (name != null) { h += 30; text = $"<color=#F2B33D><size=22>{name}</size></color>\n{text}"; }   // 群組裡每則訊息標上是誰傳的
-        RectTransform b = Ui.Rect("Bubble", phoneContent, mine ? new Color(0.36f, 0.72f, 0.4f) : new Color(1, 1, 1, 0.16f), new Vector2(mine ? 1 : 0, 1), new Vector2(mine ? -24 : 24, -phoneY), new Vector2(BubbleW, h));
+        if (name != null) text = $"<color=#F2B33D><size=22>{name}</size></color>\n{text}";   // 群組裡每則訊息標上是誰傳的
+        RectTransform b = Ui.Rect("Bubble", phoneContent, mine ? new Color(0.36f, 0.72f, 0.4f) : new Color(1, 1, 1, 0.16f), new Vector2(mine ? 1 : 0, 1), new Vector2(mine ? -24 : 24, -phoneY), new Vector2(BubbleW, 100));
         b.GetComponent<Image>().raycastTarget = false;
-        Ui.Label(b, text, 28, Color.white, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BubbleW - 24, h - 10), DayManager.UiFont, TextAnchor.MiddleLeft);
+        // 泡泡高度照字實際排出來的行數算，四周留白：字不會擠在框邊
+        Text label = Ui.Label(b, text, 28, Color.white, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BubbleW - 48, 100), DayManager.UiFont, TextAnchor.MiddleLeft);
+        label.lineSpacing = 1.15f;
+        float h = label.preferredHeight + 32;
+        b.sizeDelta = new Vector2(BubbleW, h);
+        label.rectTransform.sizeDelta = new Vector2(BubbleW - 48, h - 32);
         phoneY += h + 10;
         bubbles.Add(b);
         phoneContent.anchoredPosition = new Vector2(0, Mathf.Max(0, phoneY - PhoneBodyH));   // 超出手機畫面就往上捲
@@ -99,7 +103,7 @@ public partial class CampaignDirector
     }
 
     // ───── 上班時間的對話：都在「工作群組」裡 ─────
-    bool InGroupChat => !interviewing && !scamMode && Now == Phase.Talk;
+    bool InGroupChat => !interviewing && !scamMode && !walking && Now == Phase.Talk;   // 走過去打招呼是當面聊，不是群組
 
     IEnumerator GroupSay(string name, string text)
     {
@@ -116,10 +120,11 @@ public partial class CampaignDirector
         RectTransform doc = Ui.Rect("Memo", phoneContent, paper, new Vector2(0.5f, 1), new Vector2(0, -4), new Vector2(PhoneW - 60, PhoneBodyH - 12));
         doc.GetComponent<Image>().raycastTarget = false;
         bubbles.Add(doc);
-        Ui.Label(doc, $"寄件人：組長 Joe　　副本：客服部\n主旨：【公文】{lv.name}", 24, new Color(0.45f, 0.2f, 0.1f), new Vector2(0.5f, 1), new Vector2(0, -12), new Vector2(PhoneW - 100, 70), DayManager.UiFont, TextAnchor.UpperLeft).raycastTarget = false;
-        Text body = Ui.Label(doc, lv.memo, 26, ink, new Vector2(0.5f, 1), new Vector2(0, -88), new Vector2(PhoneW - 100, PhoneBodyH - 110), DayManager.UiFont, TextAnchor.UpperLeft);
+        Ui.Label(doc, $"寄件人：組長 Joe　　副本：客服部\n主旨：【公文】{lv.name}", 28, new Color(0.45f, 0.2f, 0.1f), new Vector2(0.5f, 1), new Vector2(0, -12), new Vector2(PhoneW - 100, 80), DayManager.UiFont, TextAnchor.UpperLeft).raycastTarget = false;
+        Text body = Ui.Label(doc, lv.memo, 38, ink, new Vector2(0.5f, 1), new Vector2(0, -100), new Vector2(PhoneW - 100, PhoneBodyH - 120), DayManager.UiFont, TextAnchor.UpperLeft);
         body.raycastTarget = false;
-        body.resizeTextForBestFit = true; body.resizeTextMinSize = 18; body.resizeTextMaxSize = 26;
+        FitText(body, 38, 22);   // 字放到最大、塞得下就好：白紙不要留一大片空白
+        readExtra = lv.memo;
         yield return Line("組長 Joe", $"（寄來一封公文：{lv.name}）");
         PhoneClose();
     }

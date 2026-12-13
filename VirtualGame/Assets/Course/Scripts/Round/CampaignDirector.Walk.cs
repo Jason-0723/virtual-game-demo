@@ -8,6 +8,8 @@ using UnityEngine.InputSystem;
 public partial class CampaignDirector
 {
     public bool AutoWalk;   // 自動試玩：直接站到下一位同事旁邊
+    public float AutoWalkSeconds;   // 模擬真人：先朝同事走這麼久，還沒到才瞬移（0 ＝ 立刻瞬移）
+    Vector3? autoGoal;
     bool walking, wasMoving;
     const float WalkSpeed = 2f, MeetRange = 1.5f;
     static readonly Vector3 WalkCamOffset = new Vector3(0, 2.6f, -3.2f);
@@ -39,34 +41,50 @@ public partial class CampaignDirector
         {
             hud.text = $"用 WASD 或方向鍵走過去，跟同事打招呼（還有 {order.Count} 位）";
             Animator near = null;
+            float t0 = Time.time;
+            autoGoal = order[0].transform.position + new Vector3(0.9f, 0, -0.3f);
             while (near == null)
             {
-                if (AutoWalk) Teleport(cc, order[0].transform.position + new Vector3(0.9f, 0, -0.3f));
+                if (AutoWalk && Time.time - t0 >= AutoWalkSeconds) Teleport(cc, autoGoal.Value);
                 WalkStep(cc);
                 foreach (Animator a in order) if (Flat(a.transform.position - player.transform.position).magnitude < MeetRange) near = a;
                 yield return null;
             }
             Halt(cc);
-            player.transform.rotation = Quaternion.LookRotation(Flat(near.transform.position - player.transform.position));
+            // 同事站起來，兩人面對面站著聊（參考握手照片）；聊完坐回去
+            RuntimeAnimatorController seatCtrl = near.runtimeAnimatorController;
+            Vector3 seatPos = near.transform.position;
+            Quaternion seatRot = near.transform.rotation;
+            Vector3 toMe = Flat(player.transform.position - seatPos).normalized;
+            near.runtimeAnimatorController = boss.runtimeAnimatorController;   // 借主管的站姿、說話動作
+            near.transform.SetPositionAndRotation(seatPos + toMe * 0.6f, Quaternion.LookRotation(toMe));
+            Vector3 me = near.transform.position + toMe * 1.1f;
+            Teleport(cc, new Vector3(me.x, player.transform.position.y, me.z));
+            player.transform.rotation = Quaternion.LookRotation(-toMe);
             foreach (Say s in says[near])
             {
                 if (s.who == "you") yield return PlayerSays(s.text, false);
                 else yield return Says(s.who, s.text, "Talk");
                 trust = Mathf.Clamp(trust + s.trust, 0, 100);
             }
+            near.runtimeAnimatorController = seatCtrl;
+            near.transform.SetPositionAndRotation(seatPos, seatRot);
             bar.SetActive(false);
             order.Remove(near);
             Cut(walkCam, null);   // 聊完回到跟在你後面的鏡頭
         }
 
         hud.text = "打完招呼了，走回自己的座位";
+        float back0 = Time.time;
+        autoGoal = StandSpot;
         while (Flat(StandSpot - player.transform.position).magnitude > 0.8f)
         {
-            if (AutoWalk) Teleport(cc, StandSpot);
+            if (AutoWalk && Time.time - back0 >= AutoWalkSeconds) Teleport(cc, StandSpot);
             WalkStep(cc);
             yield return null;
         }
         Halt(cc);
+        autoGoal = null;
         hud.gameObject.SetActive(false);
         Destroy(back.gameObject);
         walking = false;
@@ -111,6 +129,7 @@ public partial class CampaignDirector
             if (k.dKey.isPressed || k.rightArrowKey.isPressed) dir.x += 1;
             if (k.aKey.isPressed || k.leftArrowKey.isPressed) dir.x -= 1;
         }
+        if (AutoWalk && autoGoal is Vector3 goal0) dir = Flat(goal0 - player.transform.position).normalized;
         dir = Vector3.ClampMagnitude(dir, 1);
         cc.SimpleMove(dir * WalkSpeed);
         bool moving = dir.sqrMagnitude > 0.01f;

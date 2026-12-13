@@ -135,7 +135,7 @@ public class OfficeLife : MonoBehaviour
     {
         game = g;
         pings = interviewing ? null : dayPings;
-        nextPing = Time.time + Random.Range(5f, 9f);
+        nextPing = Time.time + seconds * Random.Range(0.45f, 0.6f);   // 先讓玩家專心玩一半，訊息「叮」才來（太早來會打斷剛上手的時候）
         // 主管走過背後：面試時不會（他是面試官），越後面的日子越常來
         float chance = interviewing ? 0 : 0.2f + 0.15f * day;
         if (Random.value < chance) walk = StartCoroutine(BossWalksBy(Random.Range(0.25f, 0.6f) * seconds));

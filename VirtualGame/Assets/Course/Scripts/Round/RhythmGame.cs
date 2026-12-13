@@ -7,8 +7,8 @@ using UnityEngine.UI;
 public class RhythmGame : MonitorGame
 {
     public override string Title => "術語節奏大師";
-    public override string HowTo => "工程師講話像在饒舌？那就跟著節拍來！\n術語會從四條軌道掉下來，掉到黃線的那一刻按下對應的鍵。\n打中了會跳出它的白話翻譯。";
-    public override string Controls => "D　F　J　K　對應四條軌道\n（也可以用滑鼠點軌道下面的按鈕）";
+    public override string HowTo => "工程師講話像在饒舌？那就跟著節拍來！\n術語會從三條軌道掉下來，掉到黃線的那一刻按下對應的鍵。\n打中了會跳出它的白話翻譯。";
+    public override string Controls => "A　S　D（或 ←　↓　→）對應三條軌道\n（也可以用滑鼠點軌道下面的按鈕）";
 
     static readonly (string word, string plain)[] Words =
     {
@@ -17,8 +17,9 @@ public class RhythmGame : MonitorGame
         ("Backup", "多存一份，壞了還有"), ("Login", "登入"), ("Database", "存資料的大表格"), ("Frontend", "你看得到的畫面"),
         ("Backend", "你看不到、在後面算的部分"), ("Crash", "程式當掉"), ("Refactor", "改寫得比較整齊，功能不變"), ("Timeout", "等太久就放棄"),
     };
-    static readonly string[] Keys = { "D", "F", "J", "K" };
-    static readonly float[] LaneX = { -300, -150, 0, 150 };
+    static readonly string[] Keys = { "A  ←", "S  ↓", "D  →" };
+    static readonly float[] LaneX = { -290, -110, 70 };
+    const float LaneW = 160;
     const float LineY = -130, Speed = 230, Window = 42, Beat = 0.6f;
 
     class Note { public RectTransform rt; public int lane; public int word; }
@@ -37,13 +38,13 @@ public class RhythmGame : MonitorGame
         spawned = hit = missed = streak = beat = 0;
         if (!beep) { beep = gameObject.AddComponent<AudioSource>(); beep.volume = 0.5f; tick = ProceduralAudio.Tick(false); tickHigh = ProceduralAudio.Tick(true); }
         Box(new Color(0.13f, 0.1f, 0.2f), Vector2.zero, new Vector2(900, 400)).GetComponent<Image>().raycastTarget = false;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < LaneX.Length; i++)
         {
-            Box(new Color(1, 1, 1, 0.06f), new Vector2(LaneX[i], 20), new Vector2(130, 360)).GetComponent<Image>().raycastTarget = false;
+            Box(new Color(1, 1, 1, 0.06f), new Vector2(LaneX[i], 20), new Vector2(LaneW + 10, 360)).GetComponent<Image>().raycastTarget = false;
             int lane = i;
-            Btn(Keys[i], new Color(1, 1, 1, 0.2f), Color.white, new Vector2(LaneX[i], -175), new Vector2(120, 44), () => Press(lane));
+            Btn(Keys[i], new Color(1, 1, 1, 0.2f), Color.white, new Vector2(LaneX[i], -175), new Vector2(LaneW, 44), () => Press(lane));
         }
-        Box(Gold, new Vector2(-75, LineY), new Vector2(600, 6)).GetComponent<Image>().raycastTarget = false;
+        Box(Gold, new Vector2(-110, LineY), new Vector2(560, 6)).GetComponent<Image>().raycastTarget = false;
         combo = Label("", 30, Gold, new Vector2(330, 60), new Vector2(220, 60));
         nextBeat = Time.time + 1f;
     }
@@ -55,10 +56,9 @@ public class RhythmGame : MonitorGame
         Keyboard k = Keyboard.current;
         if (k != null)
         {
-            if (k.dKey.wasPressedThisFrame) Press(0);
-            if (k.fKey.wasPressedThisFrame) Press(1);
-            if (k.jKey.wasPressedThisFrame) Press(2);
-            if (k.kKey.wasPressedThisFrame) Press(3);
+            if (k.aKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame) Press(0);
+            if (k.sKey.wasPressedThisFrame || k.downArrowKey.wasPressedThisFrame) Press(1);
+            if (k.dKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame) Press(2);
         }
         if (!Running) return;
         // 節拍器：每一拍響一聲，四拍一個重音；拍子上丟一個術語（難度高時偶爾兩個）
@@ -90,12 +90,12 @@ public class RhythmGame : MonitorGame
 
     void Spawn()
     {
-        int lane = Random.Range(0, 4);
-        if (notes.Exists(n => n.lane == lane && n.rt.anchoredPosition.y > 150)) lane = (lane + 2) % 4;
+        int lane = Random.Range(0, LaneX.Length);
+        if (notes.Exists(n => n.lane == lane && n.rt.anchoredPosition.y > 150)) lane = (lane + 1) % LaneX.Length;
         int w = Random.Range(0, Words.Length);
-        RectTransform rt = Box(Orange, new Vector2(LaneX[lane], 175), new Vector2(120, 44));
+        RectTransform rt = Box(Orange, new Vector2(LaneX[lane], 175), new Vector2(LaneW - 10, 44));
         rt.GetComponent<Image>().raycastTarget = false;
-        Label(Words[w].word, 20, Color.white, Vector2.zero, new Vector2(116, 40), rt).raycastTarget = false;
+        Label(Words[w].word, 22, Color.white, Vector2.zero, new Vector2(LaneW - 14, 40), rt).raycastTarget = false;
         notes.Add(new Note { rt = rt, lane = lane, word = w });
         spawned++;
     }
@@ -107,7 +107,8 @@ public class RhythmGame : MonitorGame
         if (n == null) { streak = 0; Oops(); return; }
         notes.Remove(n); Destroy(n.rt.gameObject);
         hit++; streak++;
-        Text t = Label($"{Words[n.word].word} = {Words[n.word].plain}", 18, Color.white, new Vector2(330, -20 - pops.Count * 30), new Vector2(300, 30), null, TextAnchor.MiddleLeft);
+        // 白話翻譯輪流放在 4 格：不會疊在同一個位置看不清楚
+        Text t = Label($"{Words[n.word].word} = {Words[n.word].plain}", 20, Color.white, new Vector2(330, -10 - hit % 4 * 40), new Vector2(300, 36), null, TextAnchor.MiddleLeft);
         t.raycastTarget = false;
         pops.Add((t.rectTransform, Time.time + 1.6f));
     }
