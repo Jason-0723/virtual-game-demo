@@ -122,11 +122,15 @@ public static class RoundBuilder
         director.deskCam = desk; director.deskFace = deskFace; director.bossDeskFace = bDeskFace;
         director.twoShot = two; director.playerFace = pFace; director.bossFace = bFace;
         director.lewisFace = lewisCam; director.suzieFace = suzieCam; director.marthaFace = marthaCam;
-        // ── 面試：會議室白板貼上銘傳大學校徽，面試官站在白板旁邊 ──
-        WhiteboardSign(new Vector3(6.5f, 1.6f, 6.83f));   // 白板正面在 z = 6.84，往前 1 公分避免和白板重疊閃爍
+        // ── 面試：在銘傳資工電腦教室，面試官站在長白板前；整組座位（座位、螢幕、鏡頭）面試時平移到 PC23 ──
+        ClassroomBuilder.Build();
+        Vector3 boardFront = ClassroomBuilder.BoardFront;
+        WhiteboardSign(boardFront);
+        director.classroomOffset = ClassroomBuilder.Desk23 - MyDesk;
         director.interviewSpot = new GameObject("Interview Spot (Boss)").transform;
-        director.interviewSpot.SetPositionAndRotation(new Vector3(7.75f, 0, 6.3f), Quaternion.Euler(0, 180, 0));
-        director.interviewCam = FixedCam("Interview Cam", new Vector3(6.4f, 1.55f, 3.5f), new Vector3(6.85f, 1.4f, 6.8f), 45);
+        director.interviewSpot.SetPositionAndRotation(new Vector3(boardFront.x + 1.25f, 0, boardFront.z - 0.55f), Quaternion.Euler(0, 180, 0));
+        // 開場從教室右後方看整間教室
+        director.interviewCam = FixedCam("Interview Cam", boardFront + new Vector3(6.6f, 0.6f, -13.2f), boardFront + new Vector3(-1.2f, -0.1f, 0), 58);
         director.monitorArea = area;
         director.monitorStatus = status;
 

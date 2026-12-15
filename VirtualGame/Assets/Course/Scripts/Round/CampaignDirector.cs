@@ -39,6 +39,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
     [Header("鏡頭")]
     public CinemachineCamera gameCam, deskCam, deskFace, bossDeskFace, twoShot, playerFace, bossFace, lewisFace, suzieFace, marthaFace, interviewCam, phoneCam, walkCam;
     [Header("螢幕")]
+    public Vector3 classroomOffset;   // 辦公室座位 → 教室 PC23 的位移
     public RectTransform monitorArea;
     public Text monitorStatus;
 
@@ -156,7 +157,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         // 新遊戲：可以從面試開始，也可以跳過面試直接上班
         if (!resume && data.days.Length > 1 && data.days[0].interview)
         {
-            yield return Card("工程師的一天", "要從哪裡開始？\n\n【從面試開始】銘傳大學校園徵才，10 關資工基本功，拿到一半以上的星星就錄取。\n\n【直接上班】跳過面試，你已經是「火箭外送」的新進工程師，直接上班三天。",
+            yield return Card("工程師的一天", $"要從哪裡開始？\n\n【從面試開始】銘傳大學校園徵才，考資工基本功（{data.days[0].levels.Length} 關），拿到一半以上的星星就錄取。\n\n【直接上班】跳過面試，你已經是「火箭外送」的新進工程師，直接上班三天。",
                 "從面試開始", null, "直接上班", null, () => { startDay = 1; flags.Add(SkipInterview); });
         }
         for (int d = startDay; d < data.days.Length; d++)
@@ -172,8 +173,15 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
                 yield return new WaitForSeconds(0.2f);
                 yield return Fade(0);
             }
-            interviewing = day.interview;
-            if (interviewing) { boss.transform.SetPositionAndRotation(interviewSpot.position, interviewSpot.rotation); Cut(interviewCam, null); }
+            SetInterview(day.interview);
+            if (interviewing)
+            {
+                boss.transform.SetPositionAndRotation(interviewSpot.position, interviewSpot.rotation);
+                player.transform.SetPositionAndRotation(seat.position, seat.rotation);   // 你坐在 PC23
+                Cut(interviewCam, null);
+                SnapCamera();
+                yield return new WaitForSeconds(2f);   // 先看一眼教室再出現說明卡
+            }
             yield return Card(day.name, day.intro, interviewing ? "開始面試" : "開始上班");
             if (!(resume && d == startDay))   // 接續存檔時，這天的開場已經聽過了（存檔裡的信任也已經算過）
             {
@@ -278,6 +286,15 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
 #endif
     }
 
+    // 面試在電腦教室：座位、螢幕和對著它們的鏡頭一起平移到 PC23；面試完搬回辦公室
+    void SetInterview(bool on)
+    {
+        if (on == interviewing) return;
+        interviewing = on;
+        Vector3 move = on ? classroomOffset : -classroomOffset;
+        foreach (Transform t in new[] { seat, monitorArea.parent, gameCam.transform, deskCam.transform, deskFace.transform }) t.position += move;
+    }
+
     void SitAtDesk()
     {
         player.transform.SetPositionAndRotation(seat.position, seat.rotation);
@@ -286,7 +303,11 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         boss.transform.SetPositionAndRotation(bossDeskSpot.position, bossDeskSpot.rotation);
         boss.CrossFadeInFixedTime("Idle", 0f);
         Cut(deskCam, null);
+        SnapCamera();
     }
+
+    // 教室和辦公室離 60 公尺：直接換過去，不要讓鏡頭一路滑過去
+    static void SnapCamera() => Camera.main.GetComponent<CinemachineBrain>().ResetState();
 
     // ───── 關卡地圖 ─────
     IEnumerator Map(Level next)
@@ -296,6 +317,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         GameObject map = Ui.Rect("Map", ui.transform, new Color(0.07f, 0.07f, 0.09f, 0.88f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1300, 760)).gameObject;
         string head = $"{office.ClockText}　　" + (interviewing ? $"面試關卡　　★ {TotalStars} / {data.days[0].levels.Length * 3}　　拿到一半以上的星星就錄取" : $"關卡地圖　　★ {TotalStars} / {MaxStars}　　主管信任 {trust}　　技術債 {debt}");
         Ui.Label(map.transform, head, 30, Gold, new Vector2(0.5f, 1), new Vector2(0, -30), new Vector2(1200, 50), DayManager.TitleFont, TextAnchor.UpperCenter);
+        Text sky = Ui.Label(map.transform, office.WeatherText, 22, Color.white, new Vector2(0.5f, 1), new Vector2(0, -78), new Vector2(1200, 34), DayManager.UiFont, TextAnchor.UpperCenter);
         int row = 0;
         foreach (Day day in data.days)
         {
@@ -320,7 +342,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         Ui.Button(map.transform, $"開始 {next.id}　{next.name}", Gold, Ink, new Vector2(0, -330), new Vector2(520, 80), DayManager.UiFont, () => WaitingContinue = false);
         Reading = "";
         WaitingContinue = true;
-        while (WaitingContinue) yield return null;
+        while (WaitingContinue) { sky.text = office.WeatherText; yield return null; }   // 天氣可能晚幾秒才回來
         Destroy(map);
     }
 
@@ -497,7 +519,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         if (pass) yield return Says("boss", $"{got} 顆星，超過一半了。資工的基本功很扎實，下週一來上班吧！", "Nod");
         else yield return Says("boss", $"{got} 顆星⋯⋯還差一點點。基本功再練練，下次再來。", "Shake");
         bar.SetActive(false);
-        interviewing = false;
+        SetInterview(false);
         trust = 50; debt = 0;   // 面試時 Joe 還不是你的主管：錄取後信任從 50 重新算
         hired(pass);
         if (pass) { yield return Card("錄取！", $"面試拿到 ★ {got} / {max}，超過一半。\n\n你成為「火箭外送」的新進工程師。\n接下來，是真正上班的三天。", "去上班"); yield break; }

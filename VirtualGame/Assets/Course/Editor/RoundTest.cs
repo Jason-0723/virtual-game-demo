@@ -37,15 +37,29 @@ public class RoundTest
         faceProblems.Clear();
         lastFaceFail = null;
         float until = Time.realtimeSinceStartup + 600f;
-        int games = 0, picks = 0;
+        int games = 0, picks = 0, shakes = 0;
+        float worstPalmGap = 0;
         float nextAuto = 0;
 
         while (d.Now != CampaignDirector.Phase.Ending)
         {
             Assert.Less(Time.realtimeSinceStartup, until, "卡住了，最後的階段：" + d.Now);
+            if (policy == 0 && GameObject.Find("Interview Cam") && snapped.Add("classroom")) { yield return new WaitForSecondsRealtime(0.15f); Snap("campaign_classroom"); }
+            if (d.player.TryGetComponent(out Handshake hs) && hs.Holding)
+            {
+                float slow = Time.timeScale; Time.timeScale = 0.5f;   // 等鏡頭滑到定位再拍、再量
+                yield return new WaitForSecondsRealtime(1.2f);
+                Assert.IsTrue(hs.Holding, "握手太短，還沒拍到就放手了");
+                worstPalmGap = Mathf.Max(worstPalmGap, hs.PalmGap);
+                Debug.Log($"[Campaign] 握手 {shakes + 1}：掌心距離 {hs.PalmGap:0.000} 公尺");
+                if (policy == 0) Snap("campaign_handshake" + ++shakes); else shakes++;
+                Time.timeScale = slow;
+                while (hs && hs.Holding) yield return null;   // 每次握手只量一次
+            }
             MonitorGame g = d.CurrentGame;
             if (g != null && g.Running)
             {
+                if (snapped.Add("pc23")) Assert.Greater(d.monitorArea.position.x, 30f, "面試的小遊戲應該在教室的 PC23");   // 教室蓋在 x = 60
                 if (policy == 0 && snapped.Add("game_" + g.GetType().Name + (g is SortGame s && s.phishing ? "_phish" : "")))
                 {
                     yield return new WaitForSecondsRealtime(0.4f);
@@ -81,6 +95,9 @@ public class RoundTest
         Snap("campaign_ending" + policy);
         Debug.Log($"[Campaign] policy {policy}：★ {d.TotalStars} / {d.MaxStars}、主管信任 {d.Trust}、選了 {picks} 次 → {d.Ending}");
         if (d.Ending == "結局：面試沒過") { Assert.AreEqual(1, policy, "玩得好卻沒通過面試"); yield return new ExitPlayMode(); yield break; }
+        foreach (Transform t in new[] { d.seat, d.monitorArea, d.gameCam.transform, d.deskCam.transform }) Assert.Less(t.position.x, 0f, t.name + " 面試完沒有搬回辦公室");
+        Assert.Greater(shakes, 0, "認識同事時應該要握手");
+        Assert.Less(worstPalmGap, 0.14f, "兩人的手沒有握在一起");
         Assert.GreaterOrEqual(picks, d.MaxStars / 3 + 5, "每關前和每天下班都要有選擇");   // MaxStars / 3 ＝ 關數（25 關版或 Demo 版）
         Assert.IsEmpty(faceProblems, "臉被字幕列擋住或超出畫面：\n" + string.Join("\n", faceProblems));
         Assert.Greater(faceChecks, d.MaxStars / 3, "臉和字幕列的檢查應該做很多次");
@@ -103,6 +120,20 @@ public class RoundTest
             firsts.Add(list[0]);
         }
         Assert.AreEqual(3, firsts.Count, "洗牌後第一個選項應該三個都出現過");
+    }
+
+    // 真實天氣：下雨要有雨聲（> 0.5）、陰天不能有；壞掉的回應不能當成 0 度晴天
+    [Test]
+    public void LiveWeatherReadsReply()
+    {
+        string Json(int code) => "{\"current\":{\"time\":\"2026-12-15T10:00\",\"temperature_2m\":18.7,\"weather_code\":" + code + "}}";
+        var w = new LiveWeather();
+        foreach (string bad in new[] { "", "{}", "<html>login</html>", "{\"error\":true}" }) Assert.IsFalse(w.Read(bad), bad);
+        Assert.IsFalse(w.Ok);
+        Assert.IsTrue(w.Read(Json(3))); StringAssert.Contains("19°C 陰", w.Text); Assert.Less(w.Gloom, 0.5f);
+        w.Read(Json(61)); StringAssert.Contains("下雨", w.Text); Assert.Greater(w.Gloom, 0.5f); Assert.Less(w.Gloom, 0.9f);
+        w.Read(Json(95)); Assert.AreEqual(1f, w.Gloom);
+        w.Read(Json(0)); Assert.AreEqual(0f, w.Gloom);
     }
 
     // 題庫抽選項：最好的一定在、3～4 個都會出現、不重複

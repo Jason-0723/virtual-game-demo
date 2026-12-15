@@ -24,7 +24,8 @@ public class RhythmGame : MonitorGame
 
     class Note { public RectTransform rt; public int lane; public int word; }
     readonly List<Note> notes = new List<Note>();
-    readonly List<(RectTransform rt, float until)> pops = new List<(RectTransform, float)>();
+    readonly Text[] plain = new Text[3];   // 白話翻譯固定放三格，輪流換：不會疊在一起
+    readonly float[] plainUntil = new float[3];
     AudioSource beep;
     AudioClip tick, tickHigh;
     Text combo;
@@ -33,7 +34,7 @@ public class RhythmGame : MonitorGame
 
     protected override void Setup()
     {
-        notes.Clear(); pops.Clear();
+        notes.Clear();
         total = 24 + difficulty * 4;
         spawned = hit = missed = streak = beat = 0;
         if (!beep) { beep = gameObject.AddComponent<AudioSource>(); beep.volume = 0.5f; tick = ProceduralAudio.Tick(false); tickHigh = ProceduralAudio.Tick(true); }
@@ -45,7 +46,12 @@ public class RhythmGame : MonitorGame
             Btn(Keys[i], new Color(1, 1, 1, 0.2f), Color.white, new Vector2(LaneX[i], -175), new Vector2(LaneW, 44), () => Press(lane));
         }
         Box(Gold, new Vector2(-110, LineY), new Vector2(560, 6)).GetComponent<Image>().raycastTarget = false;
-        combo = Label("", 30, Gold, new Vector2(330, 60), new Vector2(220, 60));
+        combo = Label("", 30, Gold, new Vector2(310, 70), new Vector2(280, 50));
+        for (int i = 0; i < plain.Length; i++)
+        {
+            plain[i] = Label("", 22, Color.white, new Vector2(310, 10 - i * 66), new Vector2(280, 62), null, TextAnchor.MiddleLeft);
+            plain[i].raycastTarget = false;
+        }
         nextBeat = Time.time + 1f;
     }
 
@@ -79,11 +85,7 @@ public class RhythmGame : MonitorGame
                 missed++; streak = 0;
             }
         }
-        for (int i = pops.Count - 1; i >= 0; i--)
-        {
-            pops[i].rt.anchoredPosition += Vector2.up * 40 * Time.deltaTime;
-            if (Time.time > pops[i].until) { Destroy(pops[i].rt.gameObject); pops.RemoveAt(i); }
-        }
+        for (int i = 0; i < plain.Length; i++) if (Time.time > plainUntil[i]) plain[i].text = "";
         combo.text = streak >= 3 ? $"{streak} 連擊！" : "";
         if (spawned >= total && notes.Count == 0) End();
     }
@@ -107,10 +109,9 @@ public class RhythmGame : MonitorGame
         if (n == null) { streak = 0; Oops(); return; }
         notes.Remove(n); Destroy(n.rt.gameObject);
         hit++; streak++;
-        // 白話翻譯輪流放在 4 格：不會疊在同一個位置看不清楚
-        Text t = Label($"{Words[n.word].word} = {Words[n.word].plain}", 20, Color.white, new Vector2(330, -10 - hit % 4 * 40), new Vector2(300, 36), null, TextAnchor.MiddleLeft);
-        t.raycastTarget = false;
-        pops.Add((t.rectTransform, Time.time + 1.6f));
+        int slot = hit % plain.Length;
+        plain[slot].text = $"<b>{Words[n.word].word}</b>\n{Words[n.word].plain}";
+        plainUntil[slot] = Time.time + 1.8f;
     }
 
     void End()

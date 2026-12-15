@@ -21,7 +21,9 @@ public class OfficeLife : MonoBehaviour
     Light sun;
     Light deskLamp;
     Color ambSky, ambEquator, ambGround;
-    float clock01, clockTarget, gloom;
+    float clock01, clockTarget, gloom, storyGloom;
+    readonly LiveWeather weather = new LiveWeather();
+    public string WeatherText => weather.Text;
     bool night;
     readonly List<Renderer> lamps = new List<Renderer>();
     readonly List<Material> windows = new List<Material>();
@@ -100,6 +102,7 @@ public class OfficeLife : MonoBehaviour
         steps.spatialBlend = 1;   // 3D 音效：AudioListener 在你身上，主管越近越大聲
         steps.minDistance = 1; steps.maxDistance = 9;
         steps.rolloffMode = AudioRolloffMode.Linear;
+        StartCoroutine(weather.Fetch());
     }
 
     AudioSource Loop(AudioClip clip, float volume)
@@ -114,7 +117,7 @@ public class OfficeLife : MonoBehaviour
     public void BeginDay(int dayIndex, float dayGloom)
     {
         day = dayIndex;
-        gloom = dayGloom;
+        storyGloom = dayGloom;
         clock01 = clockTarget = 0;
         nextThunder = Time.time + Random.Range(8f, 20f);
     }
@@ -155,6 +158,8 @@ public class OfficeLife : MonoBehaviour
     void Update()
     {
         clock01 = Mathf.MoveTowards(clock01, clockTarget, Time.deltaTime * 0.15f);   // 慢慢轉，不要一下跳過去
+        // 真實天氣和劇本取比較陰的：外面下雨遊戲就下雨；劇本寫「下著大雨」的週五不會被好天氣蓋掉
+        gloom = compound ? 0 : Mathf.MoveTowards(gloom, weather.Ok ? Mathf.Max(storyGloom, weather.Gloom) : storyGloom, Time.deltaTime);
         UpdateLight();
         Thunder();
 
@@ -218,10 +223,10 @@ public class OfficeLife : MonoBehaviour
         RenderSettings.ambientGroundColor = ambGround * tint * k;
     }
 
-    // 下雨天偶爾打雷：先閃一下，隔一點點才聽到雷聲
+    // 雷雨（劇本的週五、真實的雷雨）偶爾打雷；一般下雨不打：先閃一下，隔一點點才聽到雷聲
     void Thunder()
     {
-        if (gloom < 0.5f || night || Time.time < nextThunder) return;
+        if (gloom < 0.9f || night || Time.time < nextThunder) return;
         nextThunder = Time.time + Random.Range(15f, 35f);
         flash = 1;
         StartCoroutine(Delayed(Random.Range(0.4f, 1.2f), () => sfx.PlayOneShot(thud, 0.6f)));
@@ -285,7 +290,6 @@ public class OfficeLife : MonoBehaviour
     public void Compound()
     {
         compound = true;
-        gloom = 0;
         night = false;
         Night(false);
         if (clutter) Destroy(clutter);

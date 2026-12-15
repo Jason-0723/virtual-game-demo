@@ -30,6 +30,7 @@ public partial class CampaignDirector
             says[cur].Add(s);
         }
 
+        if (!order.Contains(boss)) boss.gameObject.SetActive(false);   // 主管的位子在學長旁邊，會跟你站在同一點；坐回座位（SitAtDesk）時再出現
         CharacterController cc = StandUp();
         walking = true;
         hud.gameObject.SetActive(true);
@@ -51,16 +52,17 @@ public partial class CampaignDirector
                 yield return null;
             }
             Halt(cc);
-            // 同事站起來，兩人面對面站著聊（參考握手照片）；聊完坐回去
+            // 同事站起來握手，兩人面對面站著聊（參考握手照片）；聊完坐回去
             RuntimeAnimatorController seatCtrl = near.runtimeAnimatorController;
             Vector3 seatPos = near.transform.position;
             Quaternion seatRot = near.transform.rotation;
             Vector3 toMe = Flat(player.transform.position - seatPos).normalized;
             near.runtimeAnimatorController = boss.runtimeAnimatorController;   // 借主管的站姿、說話動作
             near.transform.SetPositionAndRotation(seatPos + toMe * 0.6f, Quaternion.LookRotation(toMe));
-            Vector3 me = near.transform.position + toMe * 1.1f;
+            Vector3 me = near.transform.position + toMe * 0.9f;   // 伸手握得到的距離
             Teleport(cc, new Vector3(me.x, player.transform.position.y, me.z));
             player.transform.rotation = Quaternion.LookRotation(-toMe);
+            yield return ShakeHands(near);
             foreach (Say s in says[near])
             {
                 if (s.who == "you") yield return PlayerSays(s.text, false);
@@ -90,6 +92,25 @@ public partial class CampaignDirector
         walking = false;
         cc.enabled = false;   // 坐下後由導演直接擺位置
         SitAtDesk();
+    }
+
+    // 握手：側面半身鏡頭（看得到兩張臉和握住的手），放手時慢慢拉回講話的鏡頭
+    IEnumerator ShakeHands(Animator other)
+    {
+        player.CrossFadeInFixedTime("Idle", 0.2f);
+        TalkShot(other);
+        Vector3 center = (player.transform.position + other.transform.position) / 2 + Vector3.up * 1.32f;
+        Quaternion talkRot = twoShot.transform.rotation, closeRot = Quaternion.LookRotation(center - twoShot.transform.position);
+        float talkFov = twoShot.Lens.FieldOfView;
+        float closeFov = Mathf.Min(talkFov, 2 * Mathf.Atan(0.68f / Vector3.Distance(center, twoShot.transform.position)) * Mathf.Rad2Deg);
+        Handshake shake = Handshake.Begin(player, other);
+        while (!shake.Done)
+        {
+            twoShot.transform.rotation = Quaternion.Slerp(closeRot, talkRot, shake.ReleaseWeight);
+            twoShot.Lens.FieldOfView = Mathf.Lerp(closeFov, talkFov, shake.ReleaseWeight);
+            yield return null;
+        }
+        Destroy(shake);
     }
 
     CharacterController StandUp()

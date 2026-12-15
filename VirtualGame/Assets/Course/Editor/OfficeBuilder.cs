@@ -704,7 +704,7 @@ public static class OfficeBuilder
         Chair(seat + new Vector3(0, 0, -0.75f), chair, 0);
     }
 
-    static void Chair(Vector3 p, Material m, float yaw)
+    internal static GameObject Chair(Vector3 p, Material m, float yaw)
     {
         GameObject c = new GameObject("Chair");
         c.transform.position = p;
@@ -712,6 +712,7 @@ public static class OfficeBuilder
         Box("Back", p + new Vector3(0, 0.78f, -0.21f), new Vector3(0.46f, 0.6f, 0.06f), m).transform.SetParent(c.transform, true);
         Box("Pole", p + new Vector3(0, 0.22f, 0), new Vector3(0.05f, 0.44f, 0.05f), m).transform.SetParent(c.transform, true);
         c.transform.rotation = Quaternion.Euler(0, yaw, 0);
+        return c;
     }
 
     static void Plant(Vector3 p, Material pot, Material leaf, float h)
@@ -722,14 +723,14 @@ public static class OfficeBuilder
         Object.DestroyImmediate(l.GetComponent<Collider>());
     }
 
-    static GameObject Box(string name, Vector3 pos, Vector3 size, Material m)
+    internal static GameObject Box(string name, Vector3 pos, Vector3 size, Material m)
     {
         GameObject g = Prim(PrimitiveType.Cube, name, pos, size, m);
         g.isStatic = true;
         return g;
     }
 
-    static GameObject Prim(PrimitiveType t, string name, Vector3 pos, Vector3 size, Material m)
+    internal static GameObject Prim(PrimitiveType t, string name, Vector3 pos, Vector3 size, Material m)
     {
         GameObject g = GameObject.CreatePrimitive(t);
         g.name = name;
@@ -783,7 +784,7 @@ public static class OfficeBuilder
         vol.sharedProfile = profile;
     }
 
-    static Material Mat(string name, Color c, float smooth, Color emission = default, bool transparent = false)
+    internal static Material Mat(string name, Color c, float smooth, Color emission = default, bool transparent = false)
     {
         string path = "Assets/Course/Materials/" + name + ".mat";
         if (!AssetDatabase.IsValidFolder("Assets/Course/Materials")) AssetDatabase.CreateFolder("Assets/Course", "Materials");
