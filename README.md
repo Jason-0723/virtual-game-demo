@@ -11,6 +11,8 @@
 - **場地**：面試的電腦教室照銘傳大學的教室照片重建。
 - **天氣**：開遊戲時查桃園龜山現在的天氣（[Open-Meteo](https://open-meteo.com/)），辦公室窗外跟著變。沒有網路也能玩。
 
+**遊玩影片**：[下載 Demo 錄影](https://github.com/Jason-0723/virtual-game-demo/releases/latest/download/EngineerDay-Demo-Video.mp4)（46 MB，約 17 分鐘，沒有聲音），從面試玩到結局。
+
 ## 怎麼玩
 
 1. 到 [Releases](../../releases/latest) 下載 `EngineerDay-Demo.zip`（94 MB，只有 Windows 版），在 zip 上按右鍵選「解壓縮全部」。旁邊的 Source code 不是遊戲。
