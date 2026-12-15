@@ -67,6 +67,7 @@ public partial class CampaignDirector
         var canvas = g.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;
         canvas.sortingOrder = 50;
+        Sharp(canvas, 3);
         RectTransform rt = (RectTransform)g.transform;
         rt.sizeDelta = new Vector2(100, 100);
         rt.localScale = Vector3.one * 0.005f;

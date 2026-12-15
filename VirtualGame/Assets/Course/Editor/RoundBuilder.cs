@@ -262,7 +262,7 @@ public static class RoundBuilder
         t.font = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
         ThickText.Apply(t);
         t.fontSize = 120; t.alignment = TextAnchor.MiddleLeft; t.color = new Color32(0x1f, 0x3a, 0x8a, 255);
-        t.text = "銘傳大學 校園徵才\n火箭外送 工程師面試\n<size=80>今天：資工基本功 10 題</size>";
+        t.text = "銘傳大學 校園徵才\n火箭外送 工程師面試\n<size=80>今天：資工基本功</size>";
     }
 
     // 浮空名牌（第 10 週）：World Space Canvas，寬 300 高 80，縮放 0.005，掛 Billboard 永遠面向鏡頭

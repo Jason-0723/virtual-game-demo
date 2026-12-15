@@ -53,7 +53,7 @@ public class RobotGame : MonitorGame
             Btn(Arrows[i], Paper, Ink, new Vector2(250 + (i % 2) * 90, 95 - (i / 2) * 75), new Vector2(80, 64), () => Add(k)).GetComponentInChildren<Text>().fontSize = 34;
         }
         Btn("清除", Paper, Ink, new Vector2(250, -55), new Vector2(80, 56), () => { if (step < 0) { program.Clear(); Show(); } });
-        Btn("執行 ▶", Green, Color.white, new Vector2(340, -55), new Vector2(90, 56), Run);
+        Btn("執行 ▶", Green, Color.white, new Vector2(358, -55), new Vector2(124, 56), Run);
         code = Label("", 22, Ink, new Vector2(-130, -165), new Vector2(620, 34), null, TextAnchor.MiddleLeft);
         hint = Label("", 20, Red, new Vector2(295, -120), new Vector2(240, 30));
         robot = Vector2Int.zero;

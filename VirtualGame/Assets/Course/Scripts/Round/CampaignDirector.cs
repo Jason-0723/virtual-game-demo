@@ -137,10 +137,15 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         BuildUi();
         office = gameObject.AddComponent<OfficeLife>();
         office.Init(this, seat, ui.transform);
+        Sharp(monitorArea.GetComponentInParent<Canvas>(), 2);
+        foreach (Billboard b in FindObjectsByType<Billboard>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Sharp(b.GetComponent<Canvas>(), 3);
         SitAtDesk();
         Glasses(lewis);
-        StartCoroutine(Run());
+        StartCoroutine(PreviewEnding > 0 ? Preview(PreviewEnding) : Run());
     }
+
+    // 3D 場景裡的 Canvas 預設一單位只畫一個像素，1080p 看起來是糊的：字改用 n 倍解析度畫
+    static void Sharp(Canvas c, float n) => c.gameObject.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = n;
 
     // ───── 三天的流程 ─────
     IEnumerator Run()
@@ -313,7 +318,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
     IEnumerator Map(Level next)
     {
         Now = Phase.Map;
-        Cut(deskCam, null);
+        if (!interviewing) Cut(deskCam, null);   // 面試時地圖直接蓋在眼前的畫面上，鏡頭不飛去電腦再飛回來
         GameObject map = Ui.Rect("Map", ui.transform, new Color(0.07f, 0.07f, 0.09f, 0.88f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1300, 760)).gameObject;
         string head = $"{office.ClockText}　　" + (interviewing ? $"面試關卡　　★ {TotalStars} / {data.days[0].levels.Length * 3}　　拿到一半以上的星星就錄取" : $"關卡地圖　　★ {TotalStars} / {MaxStars}　　主管信任 {trust}　　技術債 {debt}");
         Ui.Label(map.transform, head, 30, Gold, new Vector2(0.5f, 1), new Vector2(0, -30), new Vector2(1200, 50), DayManager.TitleFont, TextAnchor.UpperCenter);
@@ -392,7 +397,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
     IEnumerator Play(Level lv, Action<int, string> done)
     {
         Cut(gameCam, null);
-        if (interviewing) player.transform.SetPositionAndRotation(seat.position, seat.rotation);   // 從面試官前面坐回電腦前
+        if (interviewing) { player.transform.SetPositionAndRotation(seat.position, seat.rotation); SnapCamera(); }   // 從面試官前面坐回電腦前：直接換過去，鏡頭不要飛過整間教室
         player.CrossFadeInFixedTime("Typing", 0.2f);
         MonitorGame g = games[lv.game];
         yield return HowToCard(lv, g);
@@ -417,7 +422,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         Now = Phase.Result;
         string title = got > 0 ? $"過關！　{new string('★', got)}{new string('☆', 3 - got)}" : "沒過關⋯⋯";
         string body = $"{summary}\n\n【小知識】{lv.learn}";
-        if (!string.IsNullOrEmpty(lv.myth)) body += $"\n\n【刻板印象 vs 真相】{lv.myth}";
+        if (!string.IsNullOrEmpty(lv.myth)) body += $"\n\n【刻板印象\u00A0vs\u00A0真相】{lv.myth}";
         if (got > 0 || interviewing) { yield return Card(title, body, interviewing && got == 0 ? "下一題（面試只有一次機會）" : "回關卡地圖"); retry(false); }
         else
         {
@@ -514,7 +519,6 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         int got = 0, max = day.levels.Length * 3;
         foreach (Level lv in day.levels) got += stars.TryGetValue(lv.id, out int s) ? s : 0;
         Now = Phase.Talk;
-        Cut(interviewCam, null);
         bool pass = got * 2 > max;
         if (pass) yield return Says("boss", $"{got} 顆星，超過一半了。資工的基本功很扎實，下週一來上班吧！", "Nod");
         else yield return Says("boss", $"{got} 顆星⋯⋯還差一點點。基本功再練練，下次再來。", "Shake");
@@ -523,7 +527,8 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         trust = 50; debt = 0;   // 面試時 Joe 還不是你的主管：錄取後信任從 50 重新算
         hired(pass);
         if (pass) { yield return Card("錄取！", $"面試拿到 ★ {got} / {max}，超過一半。\n\n你成為「火箭外送」的新進工程師。\n接下來，是真正上班的三天。", "去上班"); yield break; }
-        EndWith("結局：面試沒過", $"面試拿到 ★ {got} / {max}，要超過一半才會錄取。\n\n沒關係，每個工程師都被拒絕過。把小知識再看一次，下次一定可以。");
+        yield return EndScene(FailInterview);
+        EndWith(FailInterview, $"面試拿到 ★ {got} / {max}，要超過一半才會錄取。\n\n沒關係，每個工程師都被拒絕過。把小知識再看一次，下次一定可以。");
     }
 
     void EndWith(string title, string body)
@@ -531,7 +536,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         ClearSave();
         Now = Phase.Ending;
         Ending = title;
-        StartCoroutine(Card(title, body + $"\n\n{PlayTime}\n\n你不是一個人，辛苦了。累了，請找人說說話：衛福部安心專線 1925", "再玩一次", () => SceneManager.LoadScene(SceneManager.GetActiveScene().name)));
+        StartCoroutine(Card(title, body + $"\n\n{PlayTime}\n\n你不是一個人，辛苦了。\n累了，請找人說說話：衛福部安心專線 1925", "再玩一次", () => SceneManager.LoadScene(SceneManager.GetActiveScene().name)));
     }
 
     // 結局的信任門檻（亂選平均落在 50 上下，認真選才拿得到 75 以上）
@@ -543,15 +548,16 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         ClearSave();
         int s = TotalStars;
         string title, body;
-        if (flags.Contains("scapegoat")) { title = "結局：通過試用期，但⋯⋯"; body = "你通過了試用期，報告上那個漏洞，掛的是你的名字。\n主管對你很好。你常常想起簽名那天，手有點抖。"; }
-        else if (trust >= TrustPromote && s >= MaxStars * 0.72f) { title = "結局：轉正加薪"; body = "三天撐過來了，表現和信任都很漂亮。人資寄來轉正通知，還附了一點加薪。"; }
+        if (flags.Contains("scapegoat")) { title = Scapegoat; body = "你通過了試用期，報告上那個漏洞，掛的是你的名字。\n主管對你很好。你常常想起簽名那天，手有點抖。"; }
+        else if (trust >= TrustPromote && s >= MaxStars * 0.72f) { title = Promoted; body = "三天撐過來了，表現和信任都很漂亮。人資寄來轉正通知，還附了一點加薪。"; }
         // 拒絕背鍋也要有一定的信任：不然主管只會覺得你難搞
-        else if ((flags.Contains("whistle") || flags.Contains("together")) && trust >= TrustHonest) { title = "結局：準時下班的人"; body = "你沒有替任何人背鍋，也沒有藏任何錯誤。\n週五 18:00，你準時走出大門，雨剛好停了。"; }
-        else if (trust >= TrustSurvive) { title = "結局：撐過第一週"; body = "不算完美，但你撐過來了。下週一，還有新的關卡在等你。"; }
+        else if ((flags.Contains("whistle") || flags.Contains("together")) && trust >= TrustHonest) { title = OnTime; body = "你沒有替任何人背鍋，也沒有藏任何錯誤。\n週五 18:00，你準時走出大門，雨剛好停了。"; }
+        else if (trust >= TrustSurvive) { title = Survived; body = "不算完美，但你撐過來了。下週一，還有新的關卡在等你。"; }
         else { title = FailTitle; body = "主管說：「你很努力，但我們需要更能溝通的人。」\n工程師不只寫程式，也要誠實、會求助、會說不。"; }
         // 生活：這一週有沒有好好回家、赴約、回訊息
         if (life >= 3) body += "\n週末你回家吃了媽媽煮的飯，也補送了阿凱生日禮物。工作很重要，但你沒有弄丟自己的生活。";
         else if (life <= -1) body += "\n這一週，你手機裡有好幾個沒回的對話框。記得：工作只是生活的一部分。";
+        yield return EndScene(title);
         // 試用期沒過：回家路上手機跳出海外高薪職缺廣告，點進去就是詐騙園區支線
         if (title == FailTitle)
         {
@@ -562,7 +568,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         }
         Now = Phase.Ending;
         Ending = title;
-        body = $"★ {s} / {MaxStars}　　主管信任 {trust}　　技術債 {debt}\n{PlayTime}\n\n{body}\n\n你不是一個人，辛苦了。累了，請找人說說話：衛福部安心專線 1925";
+        body = $"★ {s} / {MaxStars}　　主管信任 {trust}　　技術債 {debt}\n{PlayTime}\n\n{body}\n\n你不是一個人，辛苦了。\n累了，請找人說說話：衛福部安心專線 1925";
         StartCoroutine(Card(title, body, "再玩一次", () => SceneManager.LoadScene(SceneManager.GetActiveScene().name)));
     }
 
@@ -707,6 +713,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
     {
         Vector3 f = interviewSpot.forward;
         player.transform.SetPositionAndRotation(interviewSpot.position + f * 0.85f, Quaternion.LookRotation(-f));
+        if (activeCam == gameCam) SnapCamera();   // 剛玩完小遊戲：直接換到面試官前面，鏡頭不要飛過整間教室
         if (activeCam != twoShot) player.CrossFadeInFixedTime("Idle", 0f);
     }
 
@@ -750,6 +757,7 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         Font f = DayManager.UiFont;
 
         hud = Ui.Label(ui.transform, "", 30, Gold, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(1000, 50), f, TextAnchor.UpperCenter);
+        hud.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);   // 背景是淺色牆時也看得清楚
         hud.gameObject.SetActive(false);
         clock = Ui.Label(ui.transform, "", 24, Color.white, new Vector2(0, 1), new Vector2(24, -18), new Vector2(400, 36), f, TextAnchor.UpperLeft);
         cheer = Ui.Label(monitorArea.parent, "", 30, Color.white, new Vector2(0.5f, 0.5f), new Vector2(200, 235), new Vector2(500, 60), f, TextAnchor.MiddleRight);
@@ -911,8 +919,8 @@ public partial class CampaignDirector : MonoBehaviour   // 詐騙支線在 Campa
         bool go = false;
         GameObject card = Ui.Rect("Card", ui.transform, new Color(0.07f, 0.07f, 0.09f, 0.9f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100, 660)).gameObject;
         Ui.Label(card.transform, title, 44, Gold, new Vector2(0.5f, 1), new Vector2(0, -40), new Vector2(1000, 60), DayManager.TitleFont, TextAnchor.UpperCenter);
-        Text text = Ui.Label(card.transform, body, 40, Color.white, new Vector2(0.5f, 1), new Vector2(0, -125), new Vector2(980, 400), DayManager.UiFont, TextAnchor.UpperLeft);
-        text.resizeTextForBestFit = true; text.resizeTextMinSize = 18; text.resizeTextMaxSize = 40;   // 結局的字比較多：太長就自動縮小，不壓到按鈕
+        Text text = Ui.Label(card.transform, System.Text.RegularExpressions.Regex.Replace(body, @"(?<=\d) | (?=\d)", "\u00A0"), 40, Color.white, new Vector2(0.5f, 1), new Vector2(0, -125), new Vector2(980, 400), DayManager.UiFont, TextAnchor.UpperLeft);
+        FitText(text, 40, 18);   // 結局的字比較多：太長就自動縮小，不壓到按鈕（數字旁邊的空白換成不斷行的，不然「3 關」會從中間斷開）
         float x = button2 == null ? 0 : -200;
         Reading = title + body;
         Ui.Button(card.transform, button, Gold, Ink, new Vector2(x, -260), new Vector2(360, 80), DayManager.UiFont, () => { click1?.Invoke(); go = true; });

@@ -14,9 +14,11 @@ public partial class CampaignDirector
     // ───── 廣告：在字幕列選要不要應徵 ─────
     IEnumerator JobAd(Action<bool> applied)
     {
+        yield return Fade(1);
+        foreach (Animator a in new[] { boss, lewis, suzie, martha }) a.gameObject.SetActive(false);   // 大家都走了，只剩你和紙箱
+        yield return Fade(0);
         Now = Phase.Talk;
         sfx.PlayOneShot(ProceduralAudio.Ding());
-        Cut(deskCam, null);   // 下班後你坐在位子上滑手機
         // 廣告放在畫面中間偏左上，右下角的選項才點得到
         RectTransform ad = Ui.Rect("Job Ad", ui.transform, new Color32(0xff, 0xd2, 0x3f, 250), new Vector2(0.5f, 0.5f), new Vector2(-200, 180), new Vector2(980, 500));
         ad.GetComponent<Image>().raycastTarget = false;

@@ -4,8 +4,9 @@ using UnityEngine;
 [DefaultExecutionOrder(100)]
 public class Handshake : MonoBehaviour
 {
-    const float Reach = 0.5f, Hold = 1.6f, Release = 0.5f;
-    public const float Seconds = Reach + Hold + Release;
+    const float Reach = 0.5f, Release = 0.5f, Shakes = 1.6f;
+    public float Hold = Shakes;   // 結局會握久一點（設成 1.6 的倍數，搖手的動作才會剛好收尾）
+    float Seconds => Reach + Hold + Release;
     Animator a, b;
     float t;
 
@@ -31,7 +32,7 @@ public class Handshake : MonoBehaviour
         Vector3 sa = Bone(a, HumanBodyBones.RightUpperArm).position, sb = Bone(b, HumanBodyBones.RightUpperArm).position;
         Vector3 meet = (a.transform.position + b.transform.position) / 2;
         meet.y = (sa.y + sb.y) / 2 - 0.32f;
-        if (Holding) meet.y += 0.03f * Mathf.Sin((t - Reach) / Hold * Mathf.PI * 6);   // 上下搖三下
+        if (Holding) meet.y += 0.03f * Mathf.Sin((t - Reach) / Shakes * Mathf.PI * 6);   // 上下搖三下
         Arm(a, meet, w); Arm(b, meet, w);
     }
 

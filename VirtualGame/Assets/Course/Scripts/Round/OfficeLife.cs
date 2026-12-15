@@ -30,6 +30,7 @@ public class OfficeLife : MonoBehaviour
     Color windowEmission;
     float flash, nextThunder;
     bool compound;   // 詐騙園區：慘綠燈光、窗戶鐵欄
+    public bool RainStopped { get; set; }   // 「準時下班」結局：雨剛好停了
     public bool PoliceLights { get; set; }   // 警察攻堅：紅藍警燈
 
     // ── 聲音 ──
@@ -159,7 +160,7 @@ public class OfficeLife : MonoBehaviour
     {
         clock01 = Mathf.MoveTowards(clock01, clockTarget, Time.deltaTime * 0.15f);   // 慢慢轉，不要一下跳過去
         // 真實天氣和劇本取比較陰的：外面下雨遊戲就下雨；劇本寫「下著大雨」的週五不會被好天氣蓋掉
-        gloom = compound ? 0 : Mathf.MoveTowards(gloom, weather.Ok ? Mathf.Max(storyGloom, weather.Gloom) : storyGloom, Time.deltaTime);
+        gloom = compound ? 0 : RainStopped ? Mathf.MoveTowards(gloom, 0, Time.deltaTime) : Mathf.MoveTowards(gloom, weather.Ok ? Mathf.Max(storyGloom, weather.Gloom) : storyGloom, Time.deltaTime);
         UpdateLight();
         Thunder();
 
@@ -354,11 +355,38 @@ public class OfficeLife : MonoBehaviour
             Piece("Mentor Book", new Vector3(desk.x - 0.62f, top + 0.02f + Mathf.Min(8, Mathf.Max(0, debt - 3)) * 0.012f, desk.z + 0.05f), new Vector3(0.17f, 0.04f, 0.24f), new Color(0.2f, 0.35f, 0.65f));
     }
 
+    // ───── 結局的道具 ─────
+    // 彩帶：很多小方塊從天花板慢慢飄下來
+    public void Confetti(Vector3 center)
+    {
+        Color[] colors = { new Color(1f, 0.8f, 0.2f), new Color(1f, 0.35f, 0.45f), new Color(0.3f, 0.75f, 1f), new Color(0.45f, 0.9f, 0.45f) };
+        for (int i = 0; i < 260; i++)
+        {
+            Transform p = Piece("Confetti", center + new Vector3(Random.Range(-2.5f, 2.5f), Random.Range(1.5f, 14f), Random.Range(-1.8f, 2f)), new Vector3(0.05f, 0.03f, 0.004f), colors[i % colors.Length]);
+            p.rotation = Random.rotation;
+            Rigidbody b = p.gameObject.AddComponent<Rigidbody>();
+            b.linearDamping = 8; b.angularDamping = 0;
+            b.angularVelocity = Random.insideUnitSphere * 6;
+        }
+    }
+
+    // 離職紙箱：馬克杯、泡麵、資料夾露出一截
+    public void MovingBox(Vector3 at)
+    {
+        Color card = new Color(0.72f, 0.53f, 0.33f);
+        Piece("Box", at + Vector3.up * 0.15f, new Vector3(0.46f, 0.3f, 0.34f), card);
+        Piece("Box Flap", at + new Vector3(0, 0.3f, -0.21f), new Vector3(0.46f, 0.01f, 0.12f), card * 0.9f).rotation = Quaternion.Euler(25, 0, 0);
+        Piece("Mug", at + new Vector3(-0.13f, 0.35f, 0), new Vector3(0.08f, 0.12f, 0.08f), new Color(0.95f, 0.93f, 0.88f));
+        Piece("Noodles", at + new Vector3(0.02f, 0.34f, 0.02f), new Vector3(0.12f, 0.14f, 0.12f), new Color(0.85f, 0.2f, 0.15f));
+        Piece("Folder", at + new Vector3(0.15f, 0.37f, 0), new Vector3(0.03f, 0.24f, 0.26f), new Color(0.2f, 0.45f, 0.8f)).rotation = Quaternion.Euler(0, 0, -8);
+    }
+
     Transform Piece(string name, Vector3 pos, Vector3 size, Color c)
     {
         GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
         Destroy(g.GetComponent<Collider>());
         g.name = name;
+        if (!clutter) clutter = new GameObject("Desk Clutter");
         g.transform.SetParent(clutter.transform, false);
         g.transform.position = pos;
         g.transform.localScale = size;

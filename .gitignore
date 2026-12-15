@@ -38,6 +38,7 @@ scrcpy-win64-*/
 debug/
 
 *.mp4
+!docs/endings/*.mp4
 *.mov
 test-results.xml
 test.log

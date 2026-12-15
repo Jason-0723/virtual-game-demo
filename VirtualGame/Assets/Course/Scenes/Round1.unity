@@ -58097,8 +58097,7 @@ MonoBehaviour:
     m_VerticalOverflow: 0
     m_LineSpacing: 1
   m_Text: "\u9298\u50B3\u5927\u5B78 \u6821\u5712\u5FB5\u624D\n\u706B\u7BAD\u5916\u9001
-    \u5DE5\u7A0B\u5E2B\u9762\u8A66\n<size=80>\u4ECA\u5929\uFF1A\u8CC7\u5DE5\u57FA\u672C\u529F
-    10 \u984C</size>"
+    \u5DE5\u7A0B\u5E2B\u9762\u8A66\n<size=80>\u4ECA\u5929\uFF1A\u8CC7\u5DE5\u57FA\u672C\u529F</size>"
 --- !u!222 &1067937413
 CanvasRenderer:
   m_ObjectHideFlags: 0

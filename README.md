@@ -11,7 +11,7 @@
 - **場地**：面試的電腦教室照銘傳大學的教室照片重建。
 - **天氣**：開遊戲時查桃園龜山現在的天氣（[Open-Meteo](https://open-meteo.com/)），辦公室窗外跟著變。沒有網路也能玩。
 
-**遊玩影片**：[下載 Demo 錄影](https://github.com/Jason-0723/virtual-game-demo/releases/latest/download/EngineerDay-Demo-Video.mp4)（46 MB，約 17 分鐘，沒有聲音），從面試玩到結局。
+**遊玩影片**：[下載 Demo 錄影](https://github.com/Jason-0723/virtual-game-demo/releases/latest/download/EngineerDay-Demo-Video.mp4)（1080p，89 MB，約 12 分鐘，沒有聲音），從面試玩到結局，最後接著 6 個結局。
 
 ## 怎麼玩
 
@@ -32,8 +32,23 @@
 | 週三・上線連環爆 | 收信審查站（查出假冒的信）、硬碟搶救隊（排檔案方塊消行） |
 | 週五・裁員名單 | 行事曆拼圖、防火牆守城戰（塔防） |
 
-- 你的選擇會影響「主管信任」和「技術債」，最後走向不同的結局。
-- 完整版有 25 關，這個 Demo 是 8 關，約 17 分鐘玩到結局。
+- 你的選擇會影響「主管信任」和「技術債」，最後走向 6 種不同的結局。
+- 完整版有 25 關，這個 Demo 是 8 關，約 10～17 分鐘玩到結局。
+
+## 六個結局
+
+你的選擇會決定走到哪一個。**點圖片可以看那個結局的影片**（每支約 15 秒，1080p，沒有聲音）。
+
+| 1. 面試沒過 | 2. 通過試用期，但⋯⋯ |
+|---|---|
+| [![結局 1：面試沒過](docs/endings/ending1.gif)](docs/endings/ending1.mp4) | [![結局 2：通過試用期，但⋯⋯](docs/endings/ending2.gif)](docs/endings/ending2.mp4) |
+| 面試拿到的星星沒有超過一半。[▶ 看影片](docs/endings/ending1.mp4) | 週五答應主管，在漏洞報告上簽名。[▶ 看影片](docs/endings/ending2.mp4) |
+| **3. 轉正加薪** | **4. 準時下班的人** |
+| [![結局 3：轉正加薪](docs/endings/ending3.gif)](docs/endings/ending3.mp4) | [![結局 4：準時下班的人](docs/endings/ending4.gif)](docs/endings/ending4.mp4) |
+| 主管信任 75 以上，星星也拿到七成二以上。[▶ 看影片](docs/endings/ending3.mp4) | 不替主管背鍋，主管信任 60 以上。[▶ 看影片](docs/endings/ending4.mp4) |
+| **5. 撐過第一週** | **6. 試用期沒過** |
+| [![結局 5：撐過第一週](docs/endings/ending5.gif)](docs/endings/ending5.mp4) | [![結局 6：試用期沒過](docs/endings/ending6.gif)](docs/endings/ending6.mp4) |
+| 主管信任 45 以上，還不到加薪的標準。[▶ 看影片](docs/endings/ending5.mp4) | 主管信任掉到 45 以下。[▶ 看影片](docs/endings/ending6.mp4) |
 
 ## 遊戲畫面
 
@@ -52,8 +67,8 @@
 | ![](docs/images/inspect.jpg) | ![](docs/images/blocks.jpg) |
 | **行事曆拼圖** | **防火牆守城戰** |
 | ![](docs/images/schedule.jpg) | ![](docs/images/tower.jpg) |
-| **關卡地圖** | **結局（6 種之一）** |
-| ![](docs/images/map.jpg) | ![](docs/images/ending.jpg) |
+| **關卡地圖和真實天氣** | **下班前主管傳訊息** |
+| ![](docs/images/map.jpg) | ![](docs/images/chat.jpg) |
 
 ## 開發
 
