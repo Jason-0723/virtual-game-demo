@@ -37,18 +37,18 @@
 
 ## 六個結局
 
-你的選擇會決定走到哪一個。**點圖片可以看那個結局的影片**（每支約 15 秒，1080p，沒有聲音）。
+你的選擇會決定走到哪一個。**下面的動圖就是完整的結局**（每個約 15 秒，會一直重播）。想看清楚的，點「下載影片」拿 1080p 檔（沒有聲音）。
 
 | 1. 面試沒過 | 2. 通過試用期，但⋯⋯ |
 |---|---|
-| [![結局 1：面試沒過](docs/endings/ending1.gif)](docs/endings/ending1.mp4) | [![結局 2：通過試用期，但⋯⋯](docs/endings/ending2.gif)](docs/endings/ending2.mp4) |
-| 面試拿到的星星沒有超過一半。[▶ 看影片](docs/endings/ending1.mp4) | 週五答應主管，在漏洞報告上簽名。[▶ 看影片](docs/endings/ending2.mp4) |
+| [![結局 1：面試沒過](docs/endings/ending1.gif)](docs/endings/ending1.mp4?raw=true) | [![結局 2：通過試用期，但⋯⋯](docs/endings/ending2.gif)](docs/endings/ending2.mp4?raw=true) |
+| 面試拿到的星星沒有超過一半。[⬇ 下載影片](docs/endings/ending1.mp4?raw=true) | 週五答應主管，在漏洞報告上簽名。[⬇ 下載影片](docs/endings/ending2.mp4?raw=true) |
 | **3. 轉正加薪** | **4. 準時下班的人** |
-| [![結局 3：轉正加薪](docs/endings/ending3.gif)](docs/endings/ending3.mp4) | [![結局 4：準時下班的人](docs/endings/ending4.gif)](docs/endings/ending4.mp4) |
-| 主管信任 75 以上，星星也拿到七成二以上。[▶ 看影片](docs/endings/ending3.mp4) | 不替主管背鍋，主管信任 60 以上。[▶ 看影片](docs/endings/ending4.mp4) |
+| [![結局 3：轉正加薪](docs/endings/ending3.gif)](docs/endings/ending3.mp4?raw=true) | [![結局 4：準時下班的人](docs/endings/ending4.gif)](docs/endings/ending4.mp4?raw=true) |
+| 主管信任 75 以上，星星也拿到七成二以上。[⬇ 下載影片](docs/endings/ending3.mp4?raw=true) | 不替主管背鍋，主管信任 60 以上。[⬇ 下載影片](docs/endings/ending4.mp4?raw=true) |
 | **5. 撐過第一週** | **6. 試用期沒過** |
-| [![結局 5：撐過第一週](docs/endings/ending5.gif)](docs/endings/ending5.mp4) | [![結局 6：試用期沒過](docs/endings/ending6.gif)](docs/endings/ending6.mp4) |
-| 主管信任 45 以上，還不到加薪的標準。[▶ 看影片](docs/endings/ending5.mp4) | 主管信任掉到 45 以下。[▶ 看影片](docs/endings/ending6.mp4) |
+| [![結局 5：撐過第一週](docs/endings/ending5.gif)](docs/endings/ending5.mp4?raw=true) | [![結局 6：試用期沒過](docs/endings/ending6.gif)](docs/endings/ending6.mp4?raw=true) |
+| 主管信任 45 以上，還不到加薪的標準。[⬇ 下載影片](docs/endings/ending5.mp4?raw=true) | 主管信任掉到 45 以下。[⬇ 下載影片](docs/endings/ending6.mp4?raw=true) |
 
 ## 遊戲畫面
 
